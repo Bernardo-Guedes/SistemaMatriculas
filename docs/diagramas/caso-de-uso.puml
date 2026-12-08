@@ -1,0 +1,72 @@
+@startuml caso-de-uso
+title Sistema de Matrículas - Diagrama de Casos de Uso
+left to right direction
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+
+actor "Usuário" as Usuario
+actor "Aluno" as Aluno
+actor "Professor" as Professor
+actor "Secretaria" as Secretaria
+actor "Sistema de Cobranças" as Cobranca <<sistema externo>>
+
+Aluno -|> Usuario
+Professor -|> Usuario
+Secretaria -|> Usuario
+
+rectangle "Sistema de Matrículas" {
+  usecase "UC01 - Efetuar login" as UC01
+  usecase "UC02 - Efetuar logout" as UC02
+
+  usecase "UC03 - Matricular-se em disciplina" as UC03
+  usecase "UC04 - Cancelar matrícula" as UC04
+  usecase "UC05 - Consultar minhas matrículas" as UC05
+  usecase "UC06 - Consultar cobranças" as UC06
+  usecase "Notificar sistema de cobranças" as UC07
+
+  usecase "UC08 - Consultar alunos matriculados\nem cada disciplina" as UC08
+
+  usecase "UC09 - Manter alunos" as UC09
+  usecase "UC10 - Manter professores" as UC10
+  usecase "UC11 - Manter cursos" as UC11
+  usecase "UC12 - Manter disciplinas" as UC12
+  usecase "UC13 - Gerar currículo do semestre" as UC13
+  usecase "UC14 - Abrir período de matrículas" as UC14
+  usecase "UC15 - Encerrar período de matrículas" as UC15
+}
+
+Usuario --> UC01
+Usuario --> UC02
+
+Aluno --> UC03
+Aluno --> UC04
+Aluno --> UC05
+Aluno --> UC06
+
+Professor --> UC08
+
+Secretaria --> UC09
+Secretaria --> UC10
+Secretaria --> UC11
+Secretaria --> UC12
+Secretaria --> UC13
+Secretaria --> UC14
+Secretaria --> UC15
+
+UC03 ..> UC07 : <<include>>
+UC04 ..> UC07 : <<include>>
+UC15 ..> UC07 : <<include>>
+UC07 --> Cobranca
+
+note right of UC03
+  Até 4 obrigatórias (1ª opção)
+  e 2 optativas por semestre.
+  Máximo de 60 alunos por disciplina.
+  Somente durante o período de matrículas.
+end note
+
+note right of UC15
+  Disciplina com >= 3 alunos: ATIVA
+  Disciplina com < 3 alunos: CANCELADA
+end note
+@enduml
