@@ -1,0 +1,202 @@
+@startuml classes
+title Sistema de Matrículas - Diagrama de Classes (domínio)
+skinparam classAttributeIconSize 0
+hide empty members
+
+package "model" {
+
+  abstract class Usuario {
+    - id : String
+    - nome : String
+    - email : String
+    - login : String
+    - senha : String
+    + {abstract} getPerfil() : Perfil
+  }
+
+  class Aluno {
+    - matricula : String
+    - cursoId : String
+    + getPerfil() : Perfil
+  }
+
+  class Professor {
+    - departamento : String
+    + getPerfil() : Perfil
+  }
+
+  class Secretario {
+    + getPerfil() : Perfil
+  }
+
+  enum Perfil {
+    ALUNO
+    PROFESSOR
+    SECRETARIA
+  }
+
+  class Curso {
+    - id : String
+    - nome : String
+    - creditos : int
+    - disciplinaIds : List<String>
+    + adicionarDisciplina(disciplinaId : String) : void
+    + removerDisciplina(disciplinaId : String) : void
+  }
+
+  class Disciplina {
+    + {static} MIN_ALUNOS : int = 3
+    + {static} MAX_ALUNOS : int = 60
+    - id : String
+    - codigo : String
+    - nome : String
+    - creditos : int
+    - valor : double
+    - cursoId : String
+    - professorId : String
+    - status : StatusDisciplina
+    + aceitaInscricoes() : boolean
+    + atualizarLotacao(inscritos : long) : void
+    + encerrarPeriodo(inscritos : long) : void
+    + reabrirInscricoes() : void
+  }
+
+  enum StatusDisciplina {
+    ABERTA
+    LOTADA
+    ATIVA
+    CANCELADA
+  }
+
+  class Curriculo {
+    - id : String
+    - semestre : String
+    - disciplinaIds : List<String>
+    - periodoMatricula : PeriodoMatricula
+    + ofertaDisciplina(disciplinaId : String) : boolean
+  }
+
+  class PeriodoMatricula {
+    - dataInicio : LocalDate
+    - dataFim : LocalDate
+    - status : StatusPeriodo
+    + estaAberto(hoje : LocalDate) : boolean
+    + abrir() : void
+    + encerrar() : void
+  }
+
+  enum StatusPeriodo {
+    PLANEJADO
+    ABERTO
+    ENCERRADO
+  }
+
+  class Matricula {
+    + {static} MAX_OBRIGATORIAS : int = 4
+    + {static} MAX_OPTATIVAS : int = 2
+    - id : String
+    - alunoId : String
+    - disciplinaId : String
+    - curriculoId : String
+    - semestre : String
+    - tipo : TipoMatricula
+    - status : StatusMatricula
+    - dataMatricula : LocalDateTime
+    - dataCancelamento : LocalDateTime
+    + cancelar() : void
+    + marcarDisciplinaCancelada() : void
+    + estaAtiva() : boolean
+  }
+
+  enum TipoMatricula {
+    OBRIGATORIA
+    OPTATIVA
+  }
+
+  enum StatusMatricula {
+    ATIVA
+    CANCELADA
+    DISCIPLINA_CANCELADA
+  }
+
+  class Cobranca {
+    - id : String
+    - alunoId : String
+    - semestre : String
+    - itens : List<ItemCobranca>
+    - valorTotal : double
+    - atualizadaEm : LocalDateTime
+    + substituirItens(itens : List<ItemCobranca>) : void
+  }
+
+  class ItemCobranca <<record>> {
+    disciplinaId : String
+    codigo : String
+    nome : String
+    valor : double
+  }
+
+  class SessaoToken {
+    - id : String
+    - token : String
+    - usuarioId : String
+    - perfil : Perfil
+    - expiraEm : Instant
+    + expirado() : boolean
+  }
+}
+
+package "service" {
+  interface SistemaCobranca {
+    + notificarMatricula(alunoId : String, curriculoId : String) : void
+  }
+  class SistemaCobrancaService
+  class MatriculaService {
+    + matricular(alunoId : String, req : MatriculaRequest) : MatriculaResponse
+    + cancelar(alunoId : String, matriculaId : String) : MatriculaResponse
+    + listarDoAluno(alunoId : String) : List<MatriculaResponse>
+  }
+  class CurriculoService {
+    + gerar(req : CurriculoRequest) : CurriculoResponse
+    + abrirPeriodo(id : String) : CurriculoResponse
+    + encerrarPeriodo(id : String) : EncerramentoPeriodoResponse
+  }
+  class AutenticacaoService {
+    + login(req : LoginRequest) : LoginResponse
+    + autenticarPorToken(token : String) : Optional<UsuarioAutenticado>
+    + logout(token : String) : void
+  }
+}
+
+Usuario <|-- Aluno
+Usuario <|-- Professor
+Usuario <|-- Secretario
+Usuario ..> Perfil
+
+Curso "1" o-- "1..*" Disciplina : constituído por >
+Aluno "*" --> "1" Curso : cursa >
+Professor "1" -- "*" Disciplina : leciona >
+Disciplina --> StatusDisciplina
+
+Curriculo "1" *-- "1" PeriodoMatricula
+Curriculo "*" o-- "1..*" Disciplina : oferta >
+PeriodoMatricula --> StatusPeriodo
+
+Aluno "1" -- "0..*" Matricula : realiza >
+Matricula "*" --> "1" Disciplina
+Matricula "*" --> "1" Curriculo
+Matricula --> TipoMatricula
+Matricula --> StatusMatricula
+
+Aluno "1" -- "0..*" Cobranca : é cobrado >
+Cobranca "1" *-- "0..*" ItemCobranca
+SessaoToken "*" --> "1" Usuario
+
+SistemaCobranca <|.. SistemaCobrancaService
+SistemaCobrancaService ..> Cobranca : grava
+MatriculaService ..> SistemaCobranca : notifica
+CurriculoService ..> SistemaCobranca : notifica
+MatriculaService ..> Matricula
+CurriculoService ..> Curriculo
+AutenticacaoService ..> SessaoToken
+@enduml

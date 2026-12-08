@@ -1,0 +1,94 @@
+@startuml arquitetura
+title Sistema de Matrículas - Diagrama de Arquitetura (componentes)
+skinparam componentStyle rectangle
+
+actor "Aluno / Professor / Secretaria" as U
+
+node "Navegador" {
+  package "Front-end (React + Vite + TypeScript + Tailwind)" {
+    [Páginas (pages)] as Pages
+    [Componentes UI] as UI
+    [AuthProvider\n(contexto de autenticação)] as Auth
+    [api/client + services\n(fetch + token Bearer)] as Client
+  }
+}
+
+node "Servidor de aplicação (Spring Boot 4 / Java 25)" {
+  package "security" {
+    [SecurityConfig] as SecCfg
+    [TokenAuthenticationFilter] as TokenFilter
+  }
+  package "controller (REST /api/**)" {
+    [AuthController]
+    [AlunoController]
+    [ProfessorController]
+    [CursoController]
+    [DisciplinaController]
+    [CurriculoController]
+    [MatriculaController]
+    [CobrancaController]
+  }
+  package "service (regras de negócio)" {
+    [AutenticacaoService]
+    [MatriculaService]
+    [CurriculoService]
+    [DisciplinaService]
+    [Aluno/Professor/Curso/UsuarioService] as Cadastros
+    interface "SistemaCobranca" as ICob
+    [SistemaCobrancaService] as CobSvc
+  }
+  package "repository (Spring Data MongoDB)" {
+    [MongoRepositories] as Repo
+  }
+  package "model (documentos)" {
+    [Entidades de domínio] as Model
+  }
+}
+
+database "MongoDB Atlas" as DB {
+  folder "sistema_matriculas" {
+    [alunos]
+    [professores]
+    [secretarios]
+    [cursos]
+    [disciplinas]
+    [curriculos]
+    [matriculas]
+    [cobrancas]
+    [sessoes]
+  }
+}
+
+U --> Pages
+Pages --> UI
+Pages --> Auth
+Pages --> Client
+Auth --> Client
+Client --> TokenFilter : HTTPS / JSON\nAuthorization: Bearer <token>
+TokenFilter --> SecCfg
+SecCfg --> AuthController
+TokenFilter ..> [AutenticacaoService] : valida token
+
+[MatriculaController] --> [MatriculaService]
+[CurriculoController] --> [CurriculoService]
+[DisciplinaController] --> [DisciplinaService]
+[ProfessorController] --> [DisciplinaService]
+[AuthController] --> [AutenticacaoService]
+[AlunoController] --> Cadastros
+[ProfessorController] --> Cadastros
+[CursoController] --> Cadastros
+[CobrancaController] --> CobSvc
+
+[MatriculaService] --> ICob
+[CurriculoService] --> ICob
+CobSvc -up-|> ICob
+
+[MatriculaService] --> Repo
+[CurriculoService] --> Repo
+[DisciplinaService] --> Repo
+[AutenticacaoService] --> Repo
+Cadastros --> Repo
+CobSvc --> Repo
+Repo --> Model
+Repo --> DB : MongoDB Java Driver\n(mongodb+srv://)
+@enduml
