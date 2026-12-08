@@ -1,0 +1,46 @@
+@startuml sequencia-matricula
+title Sequência - Aluno se matricula em uma disciplina
+autonumber
+
+actor Aluno
+participant "MatriculaPage\n(React)" as UI
+participant "TokenAuthenticationFilter" as F
+participant "MatriculaController" as C
+participant "MatriculaService" as S
+participant "CurriculoRepository" as CR
+participant "MatriculaRepository" as MR
+participant "Disciplina" as D
+participant "SistemaCobranca" as SC
+database "MongoDB Atlas" as DB
+
+Aluno -> UI : clica "Obrigatória" / "Optativa"
+UI -> F : POST /api/matriculas\n{disciplinaId, tipo} + Bearer token
+F -> F : valida token (coleção sessoes)
+F -> C : requisição autenticada (ROLE_ALUNO)
+C -> S : matricular(alunoId, request)
+S -> CR : findFirstByPeriodoMatriculaStatus(ABERTO)
+CR -> DB
+S -> S : período aberto?\ndisciplina no currículo?
+S -> MR : já matriculado? / qtd. por tipo
+MR -> DB
+alt limite (4 obrigatórias / 2 optativas) atingido
+  S --> C : RegraNegocioException
+  C --> UI : 422 + mensagem
+else ok
+  S -> MR : countByDisciplina...(ATIVA)
+  S -> D : atualizarLotacao(inscritos)
+  alt disciplina LOTADA (60 alunos)
+    S --> C : RegraNegocioException
+    C --> UI : 422 "inscrições encerradas"
+  else vaga disponível
+    S -> MR : save(new Matricula)
+    MR -> DB
+    S -> D : atualizarLotacao(inscritos + 1)
+    S -> SC : notificarMatricula(alunoId, curriculoId)
+    SC -> DB : upsert cobranca do semestre
+    S --> C : MatriculaResponse
+    C --> UI : 201 Created
+    UI -> Aluno : "Matrícula realizada"
+  end
+end
+@enduml
